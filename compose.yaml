@@ -1,0 +1,80 @@
+services:
+  db:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: photoschool
+      POSTGRES_USER: photoschool
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U photoschool -d photoschool"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Containerfile
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: photoschool
+      DB_USER: photoschool
+    secrets:
+      - postgres_password
+      - jwt_secret_key
+      - bot_api_key
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Containerfile
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: photoschool
+      DB_USER: photoschool
+      CORS_ORIGINS: "http://localhost:5173"
+      SWAGGER_ENABLED: "true"
+      LOG_LEVEL: "INFO"
+    secrets:
+      - postgres_password
+      - jwt_secret_key
+      - bot_api_key
+      - max_bot_token
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+
+secrets:
+  postgres_password:
+    external: true
+  jwt_secret_key:
+    external: true
+  bot_api_key:
+    external: true
+  max_bot_token:
+    external: true
