@@ -11,14 +11,18 @@ REST API на **Python 3.14 + Sanic + sanic-ext + SQLAlchemy 2.0 (async/asyncpg)
 
 ## Запуск через rootless Podman
 
-### 1. Создайте Podman secrets
+### 1. Включите пользовательский сокет Podman и задайте секреты в окружении ОС
 
 ```bash
-printf '%s' 'change_me_db_password' | podman secret create postgres_password -
-python3 -c 'import secrets; print(secrets.token_urlsafe(48), end="")' | podman secret create jwt_secret_key -
-python3 -c 'import secrets; print(secrets.token_urlsafe(32), end="")' | podman secret create bot_api_key -
-printf '%s' 'your_max_bot_token_or_placeholder' | podman secret create max_bot_token -
+systemctl --user enable --now podman.socket
+
+export POSTGRES_PASSWORD='change_me_db_password'
+export JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export BOT_API_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export MAX_BOT_TOKEN='your_max_bot_token_or_placeholder'
 ```
+
+`podman compose` смонтирует эти переменные внутрь контейнеров как read-only секреты в `/run/secrets/*` (без `.env` файлов).
 
 ### 2. Соберите и запустите стек
 

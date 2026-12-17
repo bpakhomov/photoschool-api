@@ -55,7 +55,6 @@ services:
       - jwt_secret_key
       - bot_api_key
       - max_bot_token
-    read_only: true
     tmpfs:
       - /tmp
     cap_drop:
@@ -71,10 +70,10 @@ volumes:
 
 secrets:
   postgres_password:
-    external: true
+    environment: POSTGRES_PASSWORD
   jwt_secret_key:
-    external: true
+    environment: JWT_SECRET_KEY
   bot_api_key:
-    external: true
+    environment: BOT_API_KEY
   max_bot_token:
-    external: true
+    environment: MAX_BOT_TOKEN
