@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.db.base import ApplicationStatus
+from app.db.models.age_group import AgeGroup
 from app.db.models.application import Application
 from app.db.models.branch import Branch
 from app.db.models.user import User
@@ -31,6 +32,7 @@ class ApplicationRepository:
     ) -> tuple[list[Application], int]:
         base_stmt = select(Application).options(
             joinedload(Application.branch),
+            joinedload(Application.age_group_ref),
             joinedload(Application.created_by),
         )
         base_stmt = self._apply_filters(
@@ -61,16 +63,33 @@ class ApplicationRepository:
             select(Application)
             .options(
                 joinedload(Application.branch),
+                joinedload(Application.age_group_ref),
                 joinedload(Application.created_by),
             )
             .where(Application.id == application_id)
         )
         return await self._session.scalar(stmt)
 
+    async def get_by_id_for_update(self, application_id: int) -> Application | None:
+        stmt = (
+            select(Application)
+            .options(
+                joinedload(Application.branch),
+                joinedload(Application.age_group_ref),
+                joinedload(Application.created_by),
+            )
+            .where(Application.id == application_id)
+            .with_for_update(of=Application)
+        )
+        return await self._session.scalar(stmt)
+
     async def create(self, application: Application) -> Application:
         self._session.add(application)
         await self._session.flush()
-        await self._session.refresh(application, attribute_names=["branch", "created_by"])
+        await self._session.refresh(
+            application,
+            attribute_names=["branch", "age_group_ref", "created_by"],
+        )
         return application
 
     async def delete(self, application: Application) -> None:
@@ -94,15 +113,22 @@ class ApplicationRepository:
                 stmt = stmt.where(Application.branch_id == int(branch))
             else:
                 stmt = stmt.join(Application.branch).where(
-                    or_(Branch.name == branch, func.lower(Branch.name) == branch.lower())
+                    or_(
+                        Branch.name == branch,
+                        func.lower(Branch.name) == branch.lower(),
+                        func.lower(Branch.code) == branch.lower(),
+                    )
                 )
         if age_group is not None:
-            stmt = stmt.where(
-                or_(
-                    Application.age_group == age_group,
-                    func.lower(Application.age_group) == age_group.lower(),
+            if age_group.isdigit():
+                stmt = stmt.where(Application.age_group_id == int(age_group))
+            else:
+                stmt = stmt.join(Application.age_group_ref).where(
+                    or_(
+                        func.lower(AgeGroup.code) == age_group.lower(),
+                        func.lower(AgeGroup.name) == age_group.lower(),
+                    )
                 )
-            )
         if trial_date is not None:
             stmt = stmt.where(Application.trial_date == trial_date)
         if status is not None:

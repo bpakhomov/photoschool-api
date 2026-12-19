@@ -71,7 +71,7 @@ class TestBranches:
         forbidden = await api_client.post(
             "/api/branches",
             headers=manager_headers,
-            json={"name": "Центральный"},
+            json={"code": "1", "name": "Центральный", "sheet_name": "Центр"},
         )
         assert forbidden.status_code == 403
 
@@ -79,15 +79,26 @@ class TestBranches:
             "/api/branches",
             headers=master_headers,
             json={
+                "code": "1",
                 "name": "Центральный",
+                "sheet_name": "Центр",
                 "address": "Волгоград, пр-т Ленина, 25",
                 "phone": "+79990001122",
             },
         )
         assert created.status_code == 201
         branch_id = created.json()["id"]
+        assert created.json()["code"] == "1"
+        assert created.json()["sheet_name"] == "Центр"
         assert created.json()["created_via"] == "web"
         assert created.json()["created_by_id"] is not None
+
+        duplicate_code = await api_client.post(
+            "/api/branches",
+            headers=master_headers,
+            json={"code": "1", "name": "Другой", "sheet_name": "Друг"},
+        )
+        assert duplicate_code.status_code == 409
 
         bot_list = await api_client.get("/api/branches", headers=bot_headers)
         assert bot_list.status_code == 200
@@ -97,18 +108,84 @@ class TestBranches:
             f"/api/branches/{branch_id}",
             headers=master_headers,
             json={
+                "code": "10",
                 "name": "Центральный",
+                "sheet_name": "Центр-2",
                 "address": "Новый адрес",
                 "phone": "+79990001122",
-                "is_active": True,
+                "is_active": False,
             },
         )
         assert updated.status_code == 200
+        assert updated.json()["code"] == "10"
+        assert updated.json()["sheet_name"] == "Центр-2"
+        assert updated.json()["is_active"] is False
         assert updated.json()["updated_via"] == "web"
         assert updated.json()["address"] == "Новый адрес"
 
         deleted = await api_client.delete(
             f"/api/branches/{branch_id}",
+            headers=master_headers,
+        )
+        assert deleted.status_code == 204
+
+
+class TestAgeGroups:
+    async def test_crud_uniqueness_and_rbac(self, api_client: httpx.AsyncClient) -> None:
+        master_headers = await login_headers(api_client, "master", "MasterPass123!")
+        manager_headers = await login_headers(api_client, "manager1", "ManagerPass123!")
+
+        forbidden = await api_client.post(
+            "/api/age-groups",
+            headers=manager_headers,
+            json={"code": "2", "name": "Средняя"},
+        )
+        assert forbidden.status_code == 403
+
+        created = await api_client.post(
+            "/api/age-groups",
+            headers=master_headers,
+            json={
+                "code": "2",
+                "name": "Средняя (7-12 лет)",
+                "min_age": 7,
+                "max_age": 12,
+            },
+        )
+        assert created.status_code == 201
+        group_id = created.json()["id"]
+        assert created.json()["code"] == "2"
+
+        dup = await api_client.post(
+            "/api/age-groups",
+            headers=master_headers,
+            json={"code": "2", "name": "Дубль"},
+        )
+        assert dup.status_code == 409
+
+        updated = await api_client.put(
+            f"/api/age-groups/{group_id}",
+            headers=master_headers,
+            json={
+                "code": "2",
+                "name": "Средняя обновлённая",
+                "min_age": 7,
+                "max_age": 12,
+                "is_active": False,
+            },
+        )
+        assert updated.status_code == 200
+        assert updated.json()["is_active"] is False
+
+        active_list = await api_client.get(
+            "/api/age-groups?active_only=true",
+            headers=manager_headers,
+        )
+        assert active_list.status_code == 200
+        assert len(active_list.json()) == 0
+
+        deleted = await api_client.delete(
+            f"/api/age-groups/{group_id}",
             headers=master_headers,
         )
         assert deleted.status_code == 204
@@ -137,12 +214,22 @@ class TestApplications:
         b1 = await api_client.post(
             "/api/branches",
             headers=master_headers,
-            json={"name": "Центральный"},
+            json={"code": "2", "name": "Центральный", "sheet_name": "Центр"},
         )
         b2 = await api_client.post(
             "/api/branches",
             headers=master_headers,
-            json={"name": "Дзержинский"},
+            json={"code": "3", "name": "Дзержинский", "sheet_name": "Дзерж"},
+        )
+        g1 = await api_client.post(
+            "/api/age-groups",
+            headers=master_headers,
+            json={"code": "2", "name": "средняя"},
+        )
+        g2 = await api_client.post(
+            "/api/age-groups",
+            headers=master_headers,
+            json={"code": "3", "name": "старшая"},
         )
 
         a1 = await api_client.post(
@@ -150,7 +237,7 @@ class TestApplications:
             headers=manager_headers,
             json={
                 "branch_id": b1.json()["id"],
-                "age_group": "средняя",
+                "age_group_id": g1.json()["id"],
                 "child_name": "Артём",
                 "child_age": 10,
                 "parent_name": "Анна",
@@ -161,13 +248,19 @@ class TestApplications:
         assert a1.status_code == 201
         assert a1.json()["status"] == "confirmed"
         assert a1.json()["created_via"] == "web"
+        assert a1.json()["age_group"] == "2.2.26"
+        assert a1.json()["branch_code"] == "2"
+        assert a1.json()["is_exported_to_sheets"] is False
+        assert a1.json()["sheet_exported_at"] is None
+        assert a1.json()["created_by_login"] == "manager1"
+        assert a1.json()["created_by_name"] is not None
 
         a2 = await api_client.post(
             "/api/applications",
             headers=master_headers,
             json={
                 "branch_id": b2.json()["id"],
-                "age_group": "старшая",
+                "age_group_id": g2.json()["id"],
                 "child_name": "София",
                 "child_age": 14,
                 "parent_name": "Елена",
@@ -176,6 +269,7 @@ class TestApplications:
             },
         )
         assert a2.status_code == 201
+        assert a2.json()["age_group"] == "3.3.26"
 
         filtered = await api_client.get(
             f"/api/applications?{query_string}",
@@ -195,9 +289,15 @@ class TestApplications:
         branch_resp = await api_client.post(
             "/api/branches",
             headers=master_headers,
-            json={"name": "Ворошиловский"},
+            json={"code": "5", "name": "Ворошиловский", "sheet_name": "Ворош"},
         )
         branch_id = branch_resp.json()["id"]
+        group_resp = await api_client.post(
+            "/api/age-groups",
+            headers=master_headers,
+            json={"code": "2", "name": "средняя"},
+        )
+        assert group_resp.status_code == 201
 
         token_resp = await api_client.post(
             "/api/managers/me/max-link-token",
@@ -278,18 +378,24 @@ class TestExportAndBroadcast:
         b_resp = await api_client.post(
             "/api/branches",
             headers=master_headers,
-            json={"name": "Краснооктябрьский"},
+            json={"code": "6", "name": "Краснооктябрьский", "sheet_name": "Красноокт"},
+        )
+        g_resp = await api_client.post(
+            "/api/age-groups",
+            headers=master_headers,
+            json={"code": "3", "name": "старшая"},
         )
         await api_client.post(
             "/api/applications",
             headers=manager_headers,
             json={
                 "branch_id": b_resp.json()["id"],
-                "age_group": "старшая",
+                "age_group_id": g_resp.json()["id"],
                 "child_name": "Алиса",
                 "child_age": 15,
                 "parent_name": "Ирина",
                 "parent_phone": "+79997778899",
+                "trial_date": "2026-12-25",
             },
         )
 
@@ -302,6 +408,7 @@ class TestExportAndBroadcast:
         ws = wb.active
         assert ws is not None
         assert ws.max_row == 2
+        assert ws.cell(row=2, column=5).value == "6.3.26"
         assert ws.cell(row=2, column=6).value == "Алиса"
 
         await api_client.post(

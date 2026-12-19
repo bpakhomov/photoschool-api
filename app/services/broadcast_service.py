@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.models.age_group import AgeGroup
 from app.db.models.application import Application
 from app.db.models.role import Role
 from app.db.models.user import User
@@ -51,7 +52,15 @@ class BroadcastService:
             if data.branch_id is not None:
                 stmt = stmt.where(Application.branch_id == data.branch_id)
             if data.age_group is not None:
-                stmt = stmt.where(func.lower(Application.age_group) == data.age_group.lower())
+                if data.age_group.isdigit():
+                    stmt = stmt.where(Application.age_group_id == int(data.age_group))
+                else:
+                    stmt = stmt.join(Application.age_group_ref).where(
+                        or_(
+                            func.lower(AgeGroup.code) == data.age_group.lower(),
+                            func.lower(AgeGroup.name) == data.age_group.lower(),
+                        )
+                    )
             if data.status is not None:
                 stmt = stmt.where(Application.status == data.status)
 

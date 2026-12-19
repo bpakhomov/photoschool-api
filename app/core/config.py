@@ -17,9 +17,6 @@ class Settings:
     database_url: str
     jwt_secret_key: str
     bot_api_key: str
-    max_bot_token: str | None
-    max_api_base_url: str
-    max_api_ca_bundle: str | None
     cors_origins: tuple[str, ...]
     jwt_access_ttl_minutes: int
     jwt_refresh_ttl_days: int
@@ -32,11 +29,6 @@ class Settings:
         database_url = _build_database_url()
         jwt_secret_key = _require_secret("JWT_SECRET_KEY", "jwt_secret_key", min_length=32)
         bot_api_key = _require_secret("BOT_API_KEY", "bot_api_key", min_length=24)
-        max_bot_token = _read_optional_secret("MAX_BOT_TOKEN", "max_bot_token")
-        max_api_base_url = os.environ.get(
-            "MAX_API_BASE_URL", "https://platform-api2.max.ru"
-        ).rstrip("/")
-        max_api_ca_bundle = os.environ.get("MAX_API_CA_BUNDLE") or None
         raw_origins = os.environ.get("CORS_ORIGINS", "http://localhost:5173")
         cors_origins = tuple(origin.strip() for origin in raw_origins.split(",") if origin.strip())
 
@@ -44,9 +36,6 @@ class Settings:
             database_url=database_url,
             jwt_secret_key=jwt_secret_key,
             bot_api_key=bot_api_key,
-            max_bot_token=max_bot_token,
-            max_api_base_url=max_api_base_url,
-            max_api_ca_bundle=max_api_ca_bundle,
             cors_origins=cors_origins,
             jwt_access_ttl_minutes=_read_positive_int("JWT_ACCESS_TTL_MINUTES", 30),
             jwt_refresh_ttl_days=_read_positive_int("JWT_REFRESH_TTL_DAYS", 14),

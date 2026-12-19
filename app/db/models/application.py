@@ -19,8 +19,17 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import AccessSource, ApplicationStatus, AuditMixin, Base
+from app.db.models.age_group import AgeGroup
 from app.db.models.branch import Branch
 from app.db.models.user import User
+
+
+def format_group_code(
+    branch_code: str,
+    age_group_code: str,
+    target_date: date | datetime,
+) -> str:
+    return f"{branch_code}.{age_group_code}.{target_date.year % 100:02d}"
 
 
 class Application(AuditMixin, Base):
@@ -30,7 +39,7 @@ class Application(AuditMixin, Base):
         Index(
             "ix_applications_filters",
             "branch_id",
-            "age_group",
+            "age_group_id",
             "trial_date",
             "status",
         ),
@@ -64,7 +73,11 @@ class Application(AuditMixin, Base):
         default=ApplicationStatus.CONFIRMED,
         server_default=ApplicationStatus.CONFIRMED.value,
     )
-    age_group: Mapped[str] = mapped_column(String(50), nullable=False)
+    age_group_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("age_groups.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     child_name: Mapped[str] = mapped_column(String(150), nullable=False)
     child_age: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     parent_name: Mapped[str] = mapped_column(String(150), nullable=False)
@@ -75,6 +88,10 @@ class Application(AuditMixin, Base):
         nullable=False,
         default="",
         server_default=text("''"),
+    )
+    sheet_exported_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
     status_changed_by_id: Mapped[int | None] = mapped_column(
         BigInteger,
@@ -95,6 +112,7 @@ class Application(AuditMixin, Base):
     )
 
     branch: Mapped[Branch] = relationship(lazy="joined")
+    age_group_ref: Mapped[AgeGroup | None] = relationship(lazy="joined")
     applicant_user: Mapped[User | None] = relationship(
         foreign_keys=[user_id],
         lazy="joined",

@@ -6,6 +6,8 @@ services:
       POSTGRES_DB: photoschool
       POSTGRES_USER: photoschool
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    ports:
+      - "127.0.0.1:5432:5432"
     secrets:
       - postgres_password
     volumes:
@@ -47,14 +49,13 @@ services:
       DB_PORT: "5432"
       DB_NAME: photoschool
       DB_USER: photoschool
-      CORS_ORIGINS: "http://localhost:5173"
+      CORS_ORIGINS: "http://localhost:7767,http://localhost:5173"
       SWAGGER_ENABLED: "true"
       LOG_LEVEL: "INFO"
     secrets:
       - postgres_password
       - jwt_secret_key
       - bot_api_key
-      - max_bot_token
     tmpfs:
       - /tmp
     cap_drop:
@@ -64,6 +65,17 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ../photoschool-frontend
+      dockerfile: Containerfile
+    restart: unless-stopped
+    ports:
+      - "7767:80"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:
@@ -75,5 +87,3 @@ secrets:
     environment: JWT_SECRET_KEY
   bot_api_key:
     environment: BOT_API_KEY
-  max_bot_token:
-    environment: MAX_BOT_TOKEN

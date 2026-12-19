@@ -9,6 +9,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import AccessSource, ApplicationStatus
+from app.db.models.application import format_group_code
 from app.repositories.application_repo import ApplicationRepository
 from app.schemas.application import ApplicationExportQuery
 
@@ -72,12 +73,19 @@ class ExportService:
             if app.created_by is not None:
                 author = app.created_by.full_name or app.created_by.login or str(app.created_by.id)
 
+            target_date = app.trial_date or app.created_at
+            group_code = (
+                format_group_code(app.branch.code, app.age_group_ref.code, target_date)
+                if app.age_group_ref is not None
+                else ""
+            )
+
             row_values: tuple[object, ...] = (
                 app.id,
                 app.created_at.strftime("%Y-%m-%d %H:%M"),
                 app.branch.name,
                 STATUS_LABELS.get(app.status, app.status.value),
-                app.age_group,
+                group_code,
                 app.child_name,
                 app.child_age,
                 app.parent_name,

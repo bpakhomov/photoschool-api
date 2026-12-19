@@ -8,7 +8,6 @@ from app.core.config import Settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.db.session import create_engine_and_sessionmaker
-from app.integrations.max_client import MaxClient
 
 
 def create_app(
@@ -25,7 +24,7 @@ def create_app(
     app.config.OAS = resolved_settings.swagger_enabled
     app.config.OAS_UI_DEFAULT = "swagger"
     app.config.API_TITLE = "Photoschool REST API"
-    app.config.API_VERSION = "0.1.0"
+    app.config.API_VERSION = "0.2.0"
     app.config.API_DESCRIPTION = (
         "REST API for Photoschool application management and MAX messenger bot integration."
     )
@@ -56,16 +55,8 @@ async def setup_app_resources(sanic_app: Sanic) -> None:
     sanic_app.ctx.db_engine = engine
     sanic_app.ctx.session_factory = session_factory
 
-    max_client = MaxClient(settings)
-    await max_client.start()
-    sanic_app.ctx.max_client = max_client
-
 
 async def teardown_app_resources(sanic_app: Sanic) -> None:
-    max_client = getattr(sanic_app.ctx, "max_client", None)
-    if isinstance(max_client, MaxClient):
-        await max_client.close()
-
     engine = getattr(sanic_app.ctx, "db_engine", None)
     if isinstance(engine, AsyncEngine):
         await engine.dispose()

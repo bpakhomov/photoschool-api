@@ -25,6 +25,10 @@ class BranchRepository:
         stmt = select(Branch).where(func.lower(Branch.name) == name.lower())
         return await self._session.scalar(stmt)
 
+    async def get_by_code(self, code: str) -> Branch | None:
+        stmt = select(Branch).where(func.lower(Branch.code) == code.lower())
+        return await self._session.scalar(stmt)
+
     async def count_applications(self, branch_id: int) -> int:
         stmt = select(func.count(Application.id)).where(Application.branch_id == branch_id)
         return int(await self._session.scalar(stmt) or 0)

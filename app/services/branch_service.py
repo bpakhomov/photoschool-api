@@ -29,12 +29,17 @@ class BranchService:
         actor_id: int | None,
         source: AccessSource,
     ) -> BranchResponse:
-        existing = await self._branches.get_by_name(data.name)
-        if existing is not None:
-            raise ConflictError(f"Branch '{data.name}' already exists")
+        code = data.code.strip()
+        name = data.name.strip()
+        if await self._branches.get_by_code(code) is not None:
+            raise ConflictError(f"Branch code '{code}' already exists")
+        if await self._branches.get_by_name(name) is not None:
+            raise ConflictError(f"Branch '{name}' already exists")
 
         branch = Branch(
-            name=data.name.strip(),
+            code=code,
+            name=name,
+            sheet_name=data.sheet_name.strip(),
             address=data.address,
             phone=data.phone,
             description=data.description,
@@ -55,11 +60,18 @@ class BranchService:
         source: AccessSource,
     ) -> BranchResponse:
         branch = await self._get_or_raise(branch_id)
-        existing = await self._branches.get_by_name(data.name)
+        code = data.code.strip()
+        name = data.name.strip()
+        existing_code = await self._branches.get_by_code(code)
+        if existing_code is not None and existing_code.id != branch.id:
+            raise ConflictError(f"Branch code '{code}' already exists")
+        existing = await self._branches.get_by_name(name)
         if existing is not None and existing.id != branch.id:
-            raise ConflictError(f"Branch '{data.name}' already exists")
+            raise ConflictError(f"Branch '{name}' already exists")
 
-        branch.name = data.name.strip()
+        branch.code = code
+        branch.name = name
+        branch.sheet_name = data.sheet_name.strip()
         branch.address = data.address
         branch.phone = data.phone
         branch.description = data.description

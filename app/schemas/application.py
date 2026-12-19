@@ -22,7 +22,8 @@ OptionalInt = Annotated[int | None, BeforeValidator(_empty_to_none)]
 
 class ApplicationCreateRequest(BaseModel):
     branch_id: int = Field(gt=0)
-    age_group: str = Field(min_length=1, max_length=50)
+    age_group_id: int | None = Field(default=None, gt=0)
+    age_group: str | None = Field(default=None, min_length=1, max_length=50)
     child_name: str = Field(min_length=1, max_length=150)
     child_age: int = Field(ge=1, le=99)
     parent_name: str = Field(min_length=1, max_length=150)
@@ -38,7 +39,8 @@ class ApplicationCreateRequest(BaseModel):
 
 class ApplicationUpdateRequest(BaseModel):
     branch_id: int = Field(gt=0)
-    age_group: str = Field(min_length=1, max_length=50)
+    age_group_id: int | None = Field(default=None, gt=0)
+    age_group: str | None = Field(default=None, min_length=1, max_length=50)
     child_name: str = Field(min_length=1, max_length=150)
     child_age: int = Field(ge=1, le=99)
     parent_name: str = Field(min_length=1, max_length=150)
@@ -77,8 +79,12 @@ class ApplicationResponse(BaseModel):
     id: int
     branch_id: int
     branch_name: str
+    branch_code: str
     user_id: int | None
     status: ApplicationStatus
+    age_group_id: int | None
+    age_group_name: str
+    age_group_code: str
     age_group: str
     child_name: str
     child_age: int
@@ -86,7 +92,11 @@ class ApplicationResponse(BaseModel):
     parent_phone: str
     trial_date: date | None
     comment: str
+    sheet_exported_at: datetime | None
+    is_exported_to_sheets: bool
     created_by_id: int | None
+    created_by_login: str | None
+    created_by_name: str | None
     updated_by_id: int | None
     created_via: AccessSource
     updated_via: AccessSource | None

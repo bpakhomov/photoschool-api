@@ -8,7 +8,9 @@ from app.db.base import AccessSource
 
 
 class BranchCreateRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=150)
+    sheet_name: str = Field(min_length=1, max_length=150)
     address: str | None = Field(default=None, max_length=300)
     phone: str | None = Field(default=None, max_length=32)
     description: str | None = None
@@ -16,7 +18,9 @@ class BranchCreateRequest(BaseModel):
 
 
 class BranchUpdateRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=150)
+    sheet_name: str = Field(min_length=1, max_length=150)
     address: str | None = Field(default=None, max_length=300)
     phone: str | None = Field(default=None, max_length=32)
     description: str | None = None
@@ -27,7 +31,9 @@ class BranchResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    code: str
     name: str
+    sheet_name: str
     address: str | None
     phone: str | None
     description: str | None
